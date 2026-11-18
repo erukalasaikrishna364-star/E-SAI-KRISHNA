@@ -1,48 +1,97 @@
-CREATE TABLE lab_products (
-    product_sku VARCHAR(50) PRIMARY KEY,
-    product_serial_code VARCHAR(100) NOT NULL,
-    wholesale_cost DECIMAL(10,2)
+create table analytical_sales(
+   transaction_id INT PRIMARY KEY,
+   product_category VARCHAR(30),
+   units_sold INT,
+   total_revenue DECIMAL(8,2)
 );
-INSERT INTO lab_products
-    (product_sku, product_serial_code, wholesale_cost)
+INSERT INTO analytical_sales
 VALUES
-    ('SKU-100', 'SER-999-AAA', 45.00),
-    ('SKU-200', 'SER-888-BBB', 120.50);
-SELECT * FROM lab_products;
+(1,'ELECTRONICS',2,1199.98),
+(2,'APPAREL',5,125.00),
+(3,'ELECTRONICS',1,45.00),
+(4,'HOME GOODS',3,270.00),
+(5,'APPAREL',1,45.00),
+(6,'ELECTRONICS',4,2400.00);
 
-CREATE INDEX idx_products_serial
-ON lab_products(product_serial_code);
+select * from analytical_sales;
 
-SELECT * FROM lab_products
-WHERE product_serial_code = 'SER-888-BBB';
+--- 1)Caluculating global sales metrics using AGGREGATE FUNCTIONS
+SELECT
+SUM(total_revenue) as gross_revenue,
+avg(total_revenue) as total_transactions,
+count(*) as total_transactions,
+min(total_revenue) as lowest_revenue,
+max(total_revenue) as highest_revenue
+from analytical_sales;
 
-CREATE TABLE pref_products (
-    product_id INT PRIMARY KEY,
-    product_serial_code VARCHAR(30) NOT NULL,
-    wholesale_cost DECIMAL(10,2)
-);
+---2)COUNT DISTINCTING categories using cont
+SELECT
+count(distinct product_category) as unique_categories
+from analytical_sales;
 
-INSERT INTO pref_products
-    (product_id, product_serial_code, wholesale_cost)
+---3)Segment revenue GROUP BY 
+select 
+   product_category,
+   sum(total_revenue) as category_revenue,
+   sum(units_sold) as total_units
+from 
+ analytical_sales
+ group by product_category;
+ 
+---4)Ranking categories by Revenue
+SELECT 
+product_category,
+sum (total_revenue) as highest_revenue
+from analytical_sales
+group by product_category
+order by highest_revenue desc;
+
+--- 5)Filtering individual records using(where)
+select * 
+from analytical_sales
+where units_sold>1;
+
+---6)Filtering aggregated results using (having)
 select
-	g,
-	'SER-' || LPAD (g::text, 7, '0'),
-ROUND((random() * 500)::numeric, 2) 
-FROM generate_series(1, 500000) AS g;
+product_category,
+sum(total_revenue) as gross_revenue
+from analytical_sales
+group by product_category
+having sum(total_revenue)>300
+order by gross_revenue desc;
 
--- before indexing
-select * from pref_products where product_id=1;
+---7)Combining where ,group by, and having
+select
+   product_category,
+   sum(total_revenue) as filtered_category_revenue
+from
+    analytical_sales
+where
+     units_sold >1
+group by
+       product_category
+having
+     sum(total_revenue)>250;
+	 
+---8)Sql logical execution order
+select
+     product_category,
+     sum(total_revenue) as filtered_category_revenue
+from
+    analytical_sales
+where
+   units_sold >1
+group by
+       product_category
+having
+     sum(total_revenue)>250
+order by  filtered_category_revenue desc
+limit 2;
 
--- after indexing
-create index idx_product_serial_code 
-on pref_products (product_serial_code);
-EXPLAIN
-select * from pref_products
-where product_id =3;
-
-	
-
-
-
-
-
+---CRRECTING an aggregatio
+select 
+     product_category,
+	 transaction_id,
+	 sum(total_revenue) as category_revenue
+from analytical_sales
+group by transaction_id;
